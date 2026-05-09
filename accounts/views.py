@@ -128,9 +128,6 @@ def logout_view(request):
     return redirect("hospital:landing_page")
 
 
-# Removed redundant views
-
-
 # FORGOT PASSWORD
 def forgot_password_view(request):
     if request.method == "POST":

@@ -373,6 +373,31 @@ def _save_medical_files(*, patient, doctor, medical_record, uploaded_files, base
         )
 
 
+def _handle_rag_post(request, redirect_name):
+    """Handle the disease_query POST form shared by landing_page and patient_dashboard."""
+    rag_question = (request.POST.get("disease_query") or "").strip()
+    if not rag_question:
+        _store_rag_session(
+            request,
+            question=rag_question,
+            answer=None,
+            error="Please enter the patient diseases or symptoms.",
+        )
+    else:
+        try:
+            from medi_rag.rag import recommend_doctor
+            rag_answer = recommend_doctor(rag_question)
+            _store_rag_session(request, question=rag_question, answer=rag_answer, error=None)
+        except Exception:
+            _store_rag_session(
+                request,
+                question=rag_question,
+                answer=None,
+                error="Doctor recommendation assistant is currently unavailable. Please try again later.",
+            )
+    return redirect(redirect_name)
+
+
 def landing_page(request):
     if request.user.is_authenticated:
         if hasattr(request.user, 'receptionist'):
@@ -385,34 +410,7 @@ def landing_page(request):
             return redirect('hospital:home')
 
     if request.method == "POST" and "disease_query" in request.POST:
-        rag_question = (request.POST.get("disease_query") or "").strip()
-        if not rag_question:
-            _store_rag_session(
-                request,
-                question=rag_question,
-                answer=None,
-                error="Please enter the patient diseases or symptoms.",
-            )
-        else:
-            try:
-                from medi_rag.rag import recommend_doctor
-
-                rag_answer = recommend_doctor(rag_question)
-                _store_rag_session(
-                    request,
-                    question=rag_question,
-                    answer=rag_answer,
-                    error=None,
-                )
-            except Exception:
-                _store_rag_session(
-                    request,
-                    question=rag_question,
-                    answer=None,
-                    error="Doctor recommendation assistant is currently unavailable. Please try again later.",
-                )
-
-        return redirect("hospital:landing_page")
+        return _handle_rag_post(request, "hospital:landing_page")
 
     rag_question, rag_answer, rag_error, rag_created_at = _read_rag_session(request)
 
@@ -476,34 +474,7 @@ def home(request):
 @login_required
 def patient_dashboard(request):
     if request.method == "POST" and "disease_query" in request.POST:
-        rag_question = (request.POST.get("disease_query") or "").strip()
-        if not rag_question:
-            _store_rag_session(
-                request,
-                question=rag_question,
-                answer=None,
-                error="Please enter the patient diseases or symptoms.",
-            )
-        else:
-            try:
-                from medi_rag.rag import recommend_doctor
-
-                rag_answer = recommend_doctor(rag_question)
-                _store_rag_session(
-                    request,
-                    question=rag_question,
-                    answer=rag_answer,
-                    error=None,
-                )
-            except Exception:
-                _store_rag_session(
-                    request,
-                    question=rag_question,
-                    answer=None,
-                    error="Doctor recommendation assistant is currently unavailable. Please try again later.",
-                )
-
-        return redirect("hospital:patient_dashboard")
+        return _handle_rag_post(request, "hospital:patient_dashboard")
 
     try:
         patient = Patient.objects.get(user=request.user)
